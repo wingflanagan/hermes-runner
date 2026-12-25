@@ -1,0 +1,16 @@
+[project]
+name = "hermes-runner"
+version = "0.1.0"
+description = "Runs the Hermes agent in a PTY and rotates its context (handoff doc, /new, resume) after N compactions."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+hermes-runner = "hermes_runner.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["hermes_runner"]

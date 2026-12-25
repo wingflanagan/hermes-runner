@@ -1,0 +1,37 @@
+# hermes-runner configuration. Every key is optional; values shown are the defaults.
+# Lookup order: --config PATH, ./hermes-runner.toml, ~/.config/hermes-runner/config.toml
+
+[hermes]
+command = ["hermes"]              # extra args after `--` on the command line are appended
+state_db = "~/.hermes/state.db"   # opened read-only
+match_cwd = true                  # only count sessions whose cwd equals where you launched from
+
+[monitor]
+poll_seconds = 2.0                # how often state.db is polled
+quiet_seconds = 5.0               # no terminal output for this long = Hermes is idle
+
+[paths]
+handoff_dir = ".hermes-runner"    # relative to the launch directory; also holds runner.log
+
+# Rules: when METRIC >= GTE, run ACTION. Defining any [[rule]] replaces the default rule.
+# Metrics: compactions | messages | input_tokens | elapsed_minutes
+# All metrics count from launch, or from the last action (the baseline resets after every action).
+[[rule]]
+name = "rotate-after-3-compactions"
+metric = "compactions"
+gte = 3
+action = "handoff"
+
+# Actions: ordered steps. Defining [action.handoff] replaces the built-in one.
+# Steps: interrupt | send | wait_quiet | wait_file | sleep
+# Template variables in `text` and `path`: {handoff_file} {n} {cwd}
+[action.handoff]
+steps = [
+  { do = "interrupt" },                                  # Ctrl+C, only if Hermes is busy
+  { do = "send", text = "Context rotation is about to happen. Write a handoff document to {handoff_file} so a fresh session can continue this work with no other context. Cover: the overall goal, what is done, what is in progress, exact next steps, key decisions and why, important file paths, commands, open problems, and anything you were told that is not in the repo. Reply 'handoff written' when the file is saved." },
+  { do = "wait_file", path = "{handoff_file}", timeout = 900 },
+  { do = "wait_quiet" },
+  { do = "send", text = "/new" },
+  { do = "wait_quiet" },
+  { do = "send", text = "Read {handoff_file} in full. It is a handoff from your previous session. Confirm the plan in one or two sentences, then continue the work from the next steps it lists." },
+]
